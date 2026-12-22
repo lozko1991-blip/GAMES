@@ -309,7 +309,7 @@ class BasketballGame {
         this.resetWind();
         
         try {
-            this.activeBallId = localStorage.getItem('pm_equipped_ball') || 'default';
+            this.activeBallId = (typeof safeStorage !== 'undefined' ? safeStorage.getItem('pm_equipped_ball') : localStorage.getItem('pm_equipped_ball')) || 'default';
         } catch(e) {
             this.activeBallId = 'default';
         }

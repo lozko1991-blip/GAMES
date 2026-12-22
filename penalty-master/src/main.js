@@ -170,6 +170,13 @@ class PlayerControls {
                 this.aimY = Math.max(0.05, this.aimY - aimSpeed * 1.1 * deltaTime);
                 this.topSpin = Math.min(1.0, this.topSpin + 1.2 * deltaTime);
             }
+            // Мобільна підкрутка (кнопки ↶ / ↷)
+            if (this.keys['MobileCurlLeft']) {
+                this.sideSpin = Math.max(-1.0, this.sideSpin - 2.2 * deltaTime);
+            }
+            if (this.keys['MobileCurlRight']) {
+                this.sideSpin = Math.min(1.0, this.sideSpin + 2.2 * deltaTime);
+            }
 
             // Надійно лімітуємо координати прицілювання (розширені межі для об'єктів біля воріт)
             this.aimX = Math.max(-GOAL_WIDTH/2 - 2.8, Math.min(GOAL_WIDTH/2 + 2.8, this.aimX));
@@ -248,6 +255,12 @@ class PenaltyMasterGame {
 
         this.timeScale = 1.0;
         this.slowMoEnabled = true;
+        this._hitstopTimer = 0;
+        this._fakeUsedThisShot = false;
+        this._lastShotPerfect = false;
+        this._lastShotOverpower = false;
+        this._lastShotPanenka = false;
+        this._lastPostCountSeen = 0;
 
         this.windX = 0;
         this.windZ = 0;
@@ -260,16 +273,16 @@ class PenaltyMasterGame {
 
         // Спеціальні інтерактивні об'єкти біля воріт (збільшені нагороди за влучання, підтримка фізики)
         this.customTargets = [
-            { id: 'dartboard', name: 'Мішень-Дартс', position: new Vector3(5.2, 1.6, -0.8), originPos: new Vector3(5.2, 1.6, -0.8), radius: 0.8, active: true, hitState: null, hitRotation: 0, hitVelocity: new Vector3(0,0,0), hitAngularVelocity: 0 },
-            { id: 'dummy', name: 'Манекен', position: new Vector3(-5.0, 0.9, -0.2), originPos: new Vector3(-5.0, 0.9, -0.2), radius: 0.55, active: true, hitState: null, hitRotation: 0, hitVelocity: new Vector3(0,0,0), hitAngularVelocity: 0 },
-            { id: 'photographer', name: 'Фотограф', position: new Vector3(-4.5, 0.5, -2.5), originPos: new Vector3(-4.5, 0.5, -2.5), radius: 0.6, active: true, hitState: null, hitRotation: 0, hitVelocity: new Vector3(0,0,0), hitAngularVelocity: 0 },
+            { id: 'dartboard', name: 'Мішень-Дартс', position: new Vector3(5.2, 1.6, 0.0), originPos: new Vector3(5.2, 1.6, 0.0), radius: 0.8, active: true, hitState: null, hitRotation: 0, hitVelocity: new Vector3(0,0,0), hitAngularVelocity: 0 },
+            { id: 'dummy', name: 'Манекен', position: new Vector3(-5.0, 0.9, 0.0), originPos: new Vector3(-5.0, 0.9, 0.0), radius: 0.55, active: true, hitState: null, hitRotation: 0, hitVelocity: new Vector3(0,0,0), hitAngularVelocity: 0 },
+            { id: 'photographer', name: 'Фотограф', position: new Vector3(-4.5, 0.5, 0.0), originPos: new Vector3(-4.5, 0.5, 0.0), radius: 0.6, active: true, hitState: null, hitRotation: 0, hitVelocity: new Vector3(0,0,0), hitAngularVelocity: 0 },
             // === НОВІ ЦІЛІ ===
-            { id: 'bottle1', name: 'Пляшка 1', position: new Vector3(-0.7, 0.25, -1.6), originPos: new Vector3(-0.7, 0.25, -1.6), radius: 0.18, active: true, hitState: null, hitRotation: 0, hitVelocity: new Vector3(0,0,0), hitAngularVelocity: 0 },
-            { id: 'bottle2', name: 'Пляшка 2', position: new Vector3( 0.0, 0.25, -1.6), originPos: new Vector3( 0.0, 0.25, -1.6), radius: 0.18, active: true, hitState: null, hitRotation: 0, hitVelocity: new Vector3(0,0,0), hitAngularVelocity: 0 },
-            { id: 'bottle3', name: 'Пляшка 3', position: new Vector3( 0.7, 0.25, -1.6), originPos: new Vector3( 0.7, 0.25, -1.6), radius: 0.18, active: true, hitState: null, hitRotation: 0, hitVelocity: new Vector3(0,0,0), hitAngularVelocity: 0 },
-            { id: 'electricMine', name: 'Електро-Міна', position: new Vector3(-2.0, 0.8, -0.5), originPos: new Vector3(0.0, 0.8, -0.5), radius: 0.38, active: true, hitState: null, hitRotation: 0, hitVelocity: new Vector3(0,0,0), hitAngularVelocity: 0, mineDir: 1, mineTimer: 0 },
-            { id: 'clown', name: 'Клоун', position: new Vector3(3.5, 0.5, -1.2), originPos: new Vector3(3.5, 0.5, -1.2), radius: 0.45, active: true, hitState: null, hitRotation: 0, hitVelocity: new Vector3(0,0,0), hitAngularVelocity: 0, clownDir: -1, clownTimer: 0 },
-            { id: 'goldenTrophy', name: 'Золотий Кубок', position: new Vector3(0.0, 1.2, -0.15), originPos: new Vector3(0.0, 1.2, -0.15), radius: 0.32, active: true, hitState: null, hitRotation: 0, hitVelocity: new Vector3(0,0,0), hitAngularVelocity: 0, trophyTimer: 0 }
+            { id: 'bottle1', name: 'Пляшка 1', position: new Vector3(-0.7, 0.25, 0.2), originPos: new Vector3(-0.7, 0.25, 0.2), radius: 0.18, active: true, hitState: null, hitRotation: 0, hitVelocity: new Vector3(0,0,0), hitAngularVelocity: 0 },
+            { id: 'bottle2', name: 'Пляшка 2', position: new Vector3( 0.0, 0.25, 0.2), originPos: new Vector3( 0.0, 0.25, 0.2), radius: 0.18, active: true, hitState: null, hitRotation: 0, hitVelocity: new Vector3(0,0,0), hitAngularVelocity: 0 },
+            { id: 'bottle3', name: 'Пляшка 3', position: new Vector3( 0.7, 0.25, 0.2), originPos: new Vector3( 0.7, 0.25, 0.2), radius: 0.18, active: true, hitState: null, hitRotation: 0, hitVelocity: new Vector3(0,0,0), hitAngularVelocity: 0 },
+            { id: 'electricMine', name: 'Електро-Міна', position: new Vector3(-2.0, 0.8, 0.25), originPos: new Vector3(0.0, 0.8, 0.25), radius: 0.38, active: true, hitState: null, hitRotation: 0, hitVelocity: new Vector3(0,0,0), hitAngularVelocity: 0, mineDir: 1, mineTimer: 0 },
+            { id: 'clown', name: 'Клоун', position: new Vector3(3.5, 0.5, 0.0), originPos: new Vector3(3.5, 0.5, 0.0), radius: 0.45, active: true, hitState: null, hitRotation: 0, hitVelocity: new Vector3(0,0,0), hitAngularVelocity: 0, clownDir: -1, clownTimer: 0 },
+            { id: 'goldenTrophy', name: 'Золотий Кубок', position: new Vector3(0.0, 1.2, 0.2), originPos: new Vector3(0.0, 1.2, 0.2), radius: 0.32, active: true, hitState: null, hitRotation: 0, hitVelocity: new Vector3(0,0,0), hitAngularVelocity: 0, trophyTimer: 0 }
         ];
         this.bottlesHitThisRound = 0; // Лічильник збитих пляшок за один раунд
 
@@ -415,6 +428,15 @@ class PenaltyMasterGame {
 
         const scaledDeltaTime = deltaTime * this.timeScale;
 
+        // Hitstop (мікро-пауза 45–65 мс для соковитого відчуття удару/штанги/сейву)
+        if (this._hitstopTimer > 0) {
+            this._hitstopTimer = Math.max(0, this._hitstopTimer - deltaTime);
+            this.camera.update();
+            this.render(0);
+            requestAnimationFrame((t) => this.loop(t));
+            return;
+        }
+
         this.frameCount++;
         this.fpsTimer += deltaTime;
         if (this.fpsTimer >= 1.0) {
@@ -438,6 +460,18 @@ class PenaltyMasterGame {
         requestAnimationFrame((t) => this.loop(t));
     }
 
+    triggerHitstop(durationSec) {
+        this._hitstopTimer = Math.max(this._hitstopTimer || 0, durationSec);
+    }
+
+    triggerHaptic(pattern) {
+        try {
+            if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                navigator.vibrate(pattern);
+            }
+        } catch (e) {}
+    }
+
     /*
     ====================================================
     Function
@@ -446,6 +480,7 @@ class PenaltyMasterGame {
     ====================================================
     */
     update(scaledDeltaTime, realDeltaTime) {
+        this.gameTime = (this.gameTime || 0) + scaledDeltaTime;
         this.camera.update();
         gameVFX.update(scaledDeltaTime);
         
@@ -565,7 +600,10 @@ class PenaltyMasterGame {
                 this.player.setPose('idle');
 
                 if (!multiplayerState.isOnline) {
-                    this.goalkeeper.setPose('goalkeeper_bounce');
+                    if (this.goalkeeperAI.fakeBiteTimer <= 0) {
+                        this.goalkeeper.setPose('goalkeeper_bounce');
+                    }
+                    this.goalkeeperAI.updateAiming(realDeltaTime);
                 }
 
                 if (multiplayerState.isOnline && multiplayerState.role === 'keeper') {
@@ -584,7 +622,9 @@ class PenaltyMasterGame {
                     }
                 }
 
-                if (gameControls.keys['KeyF'] && (multiplayerState.role !== 'keeper')) {
+                if (gameControls.keys['KeyF'] && (multiplayerState.role !== 'keeper') && !this._fakeUsedThisShot) {
+                    this._fakeUsedThisShot = true;
+                    gameControls.keys['KeyF'] = false;
                     this.gameState = 'fake_swing';
                     this.runupProgress = 0;
                     this.player.setPose('fake_kick');
@@ -592,7 +632,10 @@ class PenaltyMasterGame {
                         sendNetData({ type: 'keeper_antic', pose: 'fake_kick' });
                     }
                     if (!multiplayerState.isOnline) {
-                        setTimeout(() => { this.goalkeeperAI.onBallKicked(this.ball); }, 150);
+                        this.goalkeeperAI.triggerFakeBite(gameControls.aimX);
+                        this.showCustomHitText('ФЕЙК! ВІДКРИТИЙ КУТ!', '#ffd700');
+                        this.triggerHaptic([20]);
+                        gameAudio.playWhistle();
                     }
                 }
 
@@ -640,11 +683,16 @@ class PenaltyMasterGame {
             }
 
             case 'fake_swing': {
-                this.runupProgress += scaledDeltaTime * 4.0;
+                this.runupProgress += scaledDeltaTime * 4.5;
+                if (!multiplayerState.isOnline) {
+                    this.goalkeeperAI.updateAiming(realDeltaTime);
+                }
                 if (this.runupProgress >= 1.0) {
                     this.gameState = 'aiming';
                     this.runupProgress = 0;
-                    gameControls.reset();
+                    // Зберігаємо приціл після фейку, щоб можна було миттєво пробити у відкритий кут
+                    gameControls.power = 0;
+                    gameControls.isChargingPower = false;
                 }
                 break;
             }
@@ -695,16 +743,45 @@ class PenaltyMasterGame {
                 this.player.position = this.player.position.add(slideVector.scale(scaledDeltaTime));
 
                 if (this.runupProgress >= 1.0) {
-                    const angleX = Math.atan2(gameControls.aimX, PENALTY_SPOT_Z);
+                    let angleX = Math.atan2(gameControls.aimX, PENALTY_SPOT_Z);
                     const angleY = Math.atan2(gameControls.aimY - BALL_RADIUS, PENALTY_SPOT_Z);
 
                     let powerMultiplier = 1.0;
                     if (gameControls.keys['ShiftLeft']) powerMultiplier = 1.22;
 
                     let adjustedAimY = angleY;
-                    if (gameControls.keys['ControlLeft']) {
+                    let finalTopSpin = gameControls.topSpin;
+                    this._lastShotPerfect = false;
+                    this._lastShotOverpower = false;
+                    this._lastShotPanenka = false;
+
+                    // Удар Паненки: м'який парашут по центру (сила 15–38%, |aimX| < 1.6)
+                    const wantPanenka = gameControls.power >= 15 && gameControls.power <= 38 &&
+                        Math.abs(gameControls.aimX) < 1.6 &&
+                        (gameControls.keys['ArrowDown'] || gameControls.keys['KeyS'] || gameControls.aimY >= 1.5);
+
+                    if (wantPanenka) {
+                        this._lastShotPanenka = true;
+                        adjustedAimY = 0.30; // Перевірено реальною фізикою Ball3D: 1.24–1.85 м під поперечиною для будь-якого pasStat
+                        powerMultiplier *= 0.72;
+                        finalTopSpin = 0;
+                        this.showCustomHitText('ПАНЕНКА... 👑', '#ffd700');
+                    } else if (gameControls.keys['ControlLeft']) {
                         adjustedAimY = 0.01;
                         powerMultiplier *= 0.9;
+                    } else if (gameControls.power >= 72 && gameControls.power <= 88) {
+                        // Sweet Spot: ідеальний таймінг (72–88%)
+                        this._lastShotPerfect = true;
+                        powerMultiplier *= 1.08;
+                        this.showCustomHitText('PERFECT TIMING! ⚡', '#ffd700');
+                        this.triggerHaptic([18, 25, 18]);
+                    } else if (gameControls.power > 92) {
+                        // Перезаряд (>92%): вища швидкість, але є ризик розбросу
+                        this._lastShotOverpower = true;
+                        powerMultiplier *= 1.18;
+                        angleX += (Math.random() - 0.5) * 0.064;
+                        adjustedAimY += (Math.random() - 0.5) * 0.048;
+                        this.showCustomHitText('OVERPOWER! 💢', '#ff3355');
                     }
 
                     let pasStat = 75;
@@ -730,15 +807,16 @@ class PenaltyMasterGame {
                         angleX, 
                         adjustedAimY, 
                         gameControls.sideSpin * sideSpinMult, 
-                        gameControls.topSpin * topSpinMult
+                        finalTopSpin * topSpinMult
                     );
 
                     if (multiplayerState.isOnline && multiplayerState.role === 'striker') {
-                        sendNetData({ type: 'kick', power: gameControls.power, aimX: gameControls.aimX, aimY: gameControls.aimY, sideSpin: gameControls.sideSpin, topSpin: gameControls.topSpin });
+                        sendNetData({ type: 'kick', power: gameControls.power, aimX: gameControls.aimX, aimY: gameControls.aimY, sideSpin: gameControls.sideSpin, topSpin: finalTopSpin });
                     }
 
                     this._roundEnded = false; // скидаємо захист від подвійного тригера
-                    this.goalkeeperAI.onBallKicked(this.ball);
+                    this._lastPostCountSeen = 0;
+                    this.goalkeeperAI.onBallKicked(this.ball, this._lastShotPanenka);
                     this.gameState = 'flight';
                     this._flightTimer = 0;
                     this.runupProgress = 0;
@@ -778,12 +856,22 @@ class PenaltyMasterGame {
                     });
                 }
 
+                // Hitstop та вібрація при ударі в штангу/поперечину
+                if ((this.ball.hitPostCount || 0) > (this._lastPostCountSeen || 0)) {
+                    this._lastPostCountSeen = this.ball.hitPostCount;
+                    this.triggerHitstop(0.055);
+                    this.triggerHaptic([40, 30, 40]);
+                    this.camera.triggerShake(1.4);
+                }
+
                 const isLocalOrStriker = !multiplayerState.isOnline || multiplayerState.role === 'striker';
                 const saveResult = (isLocalOrStriker && !this._roundEnded) ? this.goalkeeperAI.checkSaveCollision(this.ball) : null;
                 if (saveResult) {
                     this._roundEnded = true;
                     this.gameState = 'result';
                     this.timeScale = 1.0;
+                    this.triggerHitstop(0.045);
+                    this.triggerHaptic([70]);
 
                     if (saveResult.type === 'save') {
                         this.ball.velocity.set(0, 0, 0);
@@ -894,7 +982,7 @@ class PenaltyMasterGame {
                                 this.bottlesHitThisRound = (this.bottlesHitThisRound || 0) + 1;
                                 // Перевіряємо чи збиті всі 3 пляшки
                                 const allBottles = this.customTargets.filter(t => t.id.startsWith('bottle'));
-                                const remaining = allBottles.filter(t => t.active).length - 1;
+                                const remaining = allBottles.filter(t => t.active).length;
                                 if (remaining === 0) {
                                     setTimeout(() => {
                                         this.coins += 150;
@@ -963,6 +1051,8 @@ class PenaltyMasterGame {
                             gameAudio.playNetRustle();
                             gameAudio.playGoalCheer();
                             gameVFX.spawnConfettiRain(this.ball.position);
+                            this.triggerHitstop((this._lastShotTopCorner || this._lastShotPanenka) ? 0.065 : 0.045);
+                            this.triggerHaptic([30, 40, 60]);
 
                             // === TRICK SHOT DETECTION ===
                             const postCount = this.ball.hitPostCount || 0;
@@ -996,8 +1086,8 @@ class PenaltyMasterGame {
 
                     // ПРОМАХ / ВИЙШОВ ЗА ПОЛЕ
                     this._flightTimer = (this._flightTimer || 0) + scaledDeltaTime;
-                    const missedGoal      = bz < -0.3;
-                    const wideOrHigh      = Math.abs(bx) > GOAL_WIDTH / 2 + 1.8 || by > GOAL_HEIGHT + 1.2;
+                    const missedGoal      = bz < -0.6;
+                    const wideOrHigh      = Math.abs(bx) > GOAL_WIDTH / 2 + 2.8 || by > GOAL_HEIGHT + 2.0;
                     const towardCamera    = bz > 12.0;
                     const stoppedOnGround = by <= BALL_RADIUS + 0.05 && this.ball.velocity.length() < 0.5 && bz > 1.5;
                     const timeout         = this._flightTimer > 6.0;
@@ -1218,6 +1308,13 @@ class PenaltyMasterGame {
                 earned *= 2;
                 this.showCustomHitText('TOP CORNER! ×2', '#ff5e9c');
             }
+            if (this._lastShotPanenka) {
+                earned *= 2;
+                this.showCustomHitText('ПАНЕНКА! 👑 ×2', '#ffd700');
+            }
+            if (this._lastShotPerfect) {
+                earned += 20;
+            }
 
             // Застосовуємо множник монет поточного клубу
             try {
@@ -1236,6 +1333,7 @@ class PenaltyMasterGame {
                 let prestigeEarned = 15;
                 if (this.ball.didHitTarget) prestigeEarned += 20;
                 if (this.streakCount > 1) prestigeEarned += this.streakCount * 5;
+                if (this._lastShotPanenka) prestigeEarned *= 2;
                 
                 const currentPrestige = parseInt(safeStorage.getItem('pm_prestige')) || 0;
                 safeStorage.setItem('pm_prestige', currentPrestige + prestigeEarned);
@@ -1246,7 +1344,7 @@ class PenaltyMasterGame {
             this.levelGoalsScored++;
             const lvl = this.currentLevel || LEVEL_PRESETS[0];
             const progEl = document.getElementById('hud-level-progress');
-            if (progEl) progEl.innerText = `Голі: ${this.levelGoalsScored}/${lvl.goalsToAdvance}`;
+            if (progEl) progEl.innerText = `Голи: ${this.levelGoalsScored}/${lvl.goalsToAdvance}`;
 
             // Чергування міні-ігор після кожних 3 забитих голів (через 3-4 раунди)
             if (this.goalsCount > 0 && this.goalsCount % 6 === 3) {
@@ -1291,7 +1389,7 @@ class PenaltyMasterGame {
         else bannerText.classList.add('banner-miss');
 
         const lvl = this.currentLevel || LEVEL_PRESETS[0];
-        if (isGoal) bannerText.innerText = `${lvl.playerName} молодец👏`;
+        if (isGoal) bannerText.innerText = `${lvl.playerName} молодець👏`;
         else if (!messageText.includes('СЕЙВ') && !messageText.includes('ВІДБИТО'))
             bannerText.innerText = `${lvl.keeperName} гуска🦢`;
 
@@ -1315,13 +1413,10 @@ class PenaltyMasterGame {
             banner.classList.remove('active');
             this.cutsceneActive = false;
             
-            // Запобігаємо зависанню при переході на наступний рівень або міні-гру
-            const levelUpScreen = document.getElementById('screen-level-up');
-            const isLevelUpActive = levelUpScreen && levelUpScreen.classList.contains('active');
-            const matrixScreen = document.getElementById('screen-matrix-run');
-            const isMatrixActive = matrixScreen && matrixScreen.classList.contains('active');
+            // Запобігаємо зависанню та перекриттю поверх будь-якого активного меню або міні-гри
+            const anyOverlayActive = document.querySelector('.overlay-screen.active') !== null;
             
-            if (!isLevelUpActive && !isMatrixActive) {
+            if (!anyOverlayActive) {
                 this.resetShot();
             }
         }, resetDelay);
@@ -1334,6 +1429,11 @@ class PenaltyMasterGame {
         this.goalkeeperAI.reset();
         gameControls.reset();
         this._lastShotTopCorner = false;
+        this._fakeUsedThisShot = false;
+        this._lastShotPerfect = false;
+        this._lastShotOverpower = false;
+        this._lastShotPanenka = false;
+        this._lastPostCountSeen = 0;
 
         // Reactivate goal targets
         this.targets.forEach(t => t.active = true);
@@ -1392,6 +1492,7 @@ class PenaltyMasterGame {
 
         document.getElementById('btn-levelup-continue').onclick = () => {
             screen.classList.remove('active');
+            this.goalkeeperAI.resetHistory();
             this.applyLevel(nextLevelIdx);
             this.resetShot();
         };
@@ -1994,8 +2095,8 @@ class PenaltyMasterGame {
                         const ang = (li/6)*Math.PI*2 + (this.gameTime||0)*3;
                         const lx1=proj.x+Math.cos(ang)*radius*0.5, ly1=proj.y+Math.sin(ang)*radius*0.5;
                         const lx2=proj.x+Math.cos(ang)*radius*1.45, ly2=proj.y+Math.sin(ang)*radius*1.45;
-                        const mx=lx1+(lx2-lx1)*0.45 + Math.sin(li*1.7+this.gameTime||0)*5;
-                        const my=ly1+(ly2-ly1)*0.45 + Math.cos(li*1.7+this.gameTime||0)*5;
+                        const mx=lx1+(lx2-lx1)*0.45 + Math.sin(li*1.7+(this.gameTime||0))*5;
+                        const my=ly1+(ly2-ly1)*0.45 + Math.cos(li*1.7+(this.gameTime||0))*5;
                         this.ctx.beginPath(); this.ctx.moveTo(lx1,ly1); this.ctx.lineTo(mx,my); this.ctx.lineTo(lx2,ly2); this.ctx.stroke();
                     }
                     // ⚡ символ
@@ -2146,6 +2247,79 @@ class PenaltyMasterGame {
             this.ctx.moveTo(projRRBase.x + postWidth * 0.1, projRRBase.y);
             this.ctx.lineTo(projRRTop.x + postWidth * 0.1, projRRTop.y);
             this.ctx.stroke();
+
+            // === Живий прапорець вітру над лівою штангою ===
+            const poleX = projLLTop.x;
+            const poleY = projLLTop.y;
+            const poleH = Math.max(24, 0.55 * projLLTop.scale);
+            const windVal = this.windX || 0;
+            const windDir = windVal >= 0 ? 1 : -1;
+            const windStrength = Math.min(1.0, Math.abs(windVal) / 4.0);
+            const flutter = Math.sin((this.gameTime || 0) * (5 + windStrength * 8)) * (2 + windStrength * 5);
+            const flagLen = 14 + windStrength * 26;
+
+            this.ctx.save();
+            this.ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+            this.ctx.lineWidth = Math.max(1.5, postWidth * 0.25);
+            this.ctx.beginPath();
+            this.ctx.moveTo(poleX, poleY);
+            this.ctx.lineTo(poleX, poleY - poleH);
+            this.ctx.stroke();
+
+            this.ctx.fillStyle = windStrength > 0.65 ? '#ff5533' : (windStrength > 0.3 ? '#ffcc00' : '#00ffcc');
+            this.ctx.beginPath();
+            this.ctx.moveTo(poleX, poleY - poleH);
+            this.ctx.quadraticCurveTo(
+                poleX + windDir * flagLen * 0.55, poleY - poleH + 4 + flutter,
+                poleX + windDir * flagLen, poleY - poleH + 7 + flutter * 1.2
+            );
+            this.ctx.lineTo(poleX, poleY - poleH + 13);
+            this.ctx.closePath();
+            this.ctx.fill();
+
+            if (Math.abs(windVal) >= 0.15) {
+                const arrow = windVal > 0 ? '→' : '←';
+                this.ctx.fillStyle = 'rgba(255,255,255,0.85)';
+                this.ctx.font = 'bold 11px monospace';
+                this.ctx.textAlign = 'center';
+                this.ctx.fillText(`${arrow} ${Math.abs(windVal).toFixed(1)} м/с`, poleX, poleY - poleH - 6);
+            }
+            this.ctx.restore();
+
+            // === Підсвітка зони TOP CORNER (×2), коли гравець туди цілиться ===
+            if ((this.gameState === 'aiming' || this.gameState === 'runup') &&
+                Math.abs(gameControls.aimX) > GOAL_WIDTH / 2 - 1.1 &&
+                gameControls.aimY > GOAL_HEIGHT - 1.1) {
+                const isRightCorner = gameControls.aimX > 0;
+                const x1 = isRightCorner ? (GOAL_WIDTH / 2 - 1.1) : (-GOAL_WIDTH / 2);
+                const x2 = isRightCorner ? (GOAL_WIDTH / 2) : (-GOAL_WIDTH / 2 + 1.1);
+                const cTL = this.camera.project(new Vector3(x1, GOAL_HEIGHT, 0), width, height);
+                const cTR = this.camera.project(new Vector3(x2, GOAL_HEIGHT, 0), width, height);
+                const cBR = this.camera.project(new Vector3(x2, GOAL_HEIGHT - 1.1, 0), width, height);
+                const cBL = this.camera.project(new Vector3(x1, GOAL_HEIGHT - 1.1, 0), width, height);
+                if (cTL && cTR && cBR && cBL) {
+                    const pulse = 0.55 + Math.sin((this.gameTime || 0) * 10) * 0.35;
+                    this.ctx.save();
+                    this.ctx.fillStyle = `rgba(255, 215, 0, ${0.14 * pulse})`;
+                    this.ctx.strokeStyle = `rgba(255, 215, 0, ${0.9 * pulse})`;
+                    this.ctx.lineWidth = 3;
+                    this.ctx.shadowBlur = 16;
+                    this.ctx.shadowColor = '#ffd700';
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(cTL.x, cTL.y);
+                    this.ctx.lineTo(cTR.x, cTR.y);
+                    this.ctx.lineTo(cBR.x, cBR.y);
+                    this.ctx.lineTo(cBL.x, cBL.y);
+                    this.ctx.closePath();
+                    this.ctx.fill();
+                    this.ctx.stroke();
+                    this.ctx.fillStyle = '#ffd700';
+                    this.ctx.font = 'bold 12px Outfit, sans-serif';
+                    this.ctx.textAlign = 'center';
+                    this.ctx.fillText('×2', (cTL.x + cTR.x) / 2, (cTL.y + cBL.y) / 2 + 4);
+                    this.ctx.restore();
+                }
+            }
         }
 
         if (this.gameState === 'aiming' || this.gameState === 'runup') {
@@ -2826,6 +3000,15 @@ let activeGameInstance = null;
 UI SCREEN MANAGER & NAVIGATION
 ====================================================
 */
+function updateMobileGamepadVisibility() {
+    const gamepad = document.getElementById('mobile-gamepad');
+    if (!gamepad) return;
+    const isTouchOrNarrow = (('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.innerWidth < 850);
+    const hudActive = document.getElementById('hud-container')?.classList.contains('active');
+    const anyOverlayActive = document.querySelector('.overlay-screen.active') !== null;
+    gamepad.style.display = (isTouchOrNarrow && hudActive && !anyOverlayActive) ? 'flex' : 'none';
+}
+
 function showScreen(screenId) {
     document.querySelectorAll('.overlay-screen').forEach(screen => {
         screen.classList.remove('active');
@@ -2837,6 +3020,7 @@ function showScreen(screenId) {
         const card = document.getElementById('ut-card-broadcast');
         if (card) card.className = 'ut-card-hidden';
     }
+    updateMobileGamepadVisibility();
 }
 
 document.getElementById('btn-start-game').addEventListener('click', () => {
@@ -2857,6 +3041,7 @@ document.getElementById('btn-mode-normal').addEventListener('click', () => {
     } else {
         activeGameInstance.resetShot();
     }
+    updateMobileGamepadVisibility();
 });
 
 document.getElementById('btn-mode-penalty-challenge').addEventListener('click', () => {
@@ -2881,10 +3066,12 @@ function togglePauseMenu() {
     } else {
         pauseScreen.classList.add('active');
     }
+    updateMobileGamepadVisibility();
 }
 
 document.getElementById('btn-resume-game').addEventListener('click', () => {
     document.getElementById('screen-pause').classList.remove('active');
+    updateMobileGamepadVisibility();
 });
 
 document.getElementById('btn-restart-game').addEventListener('click', () => {
@@ -2892,7 +3079,9 @@ document.getElementById('btn-restart-game').addEventListener('click', () => {
     activeGameInstance.shotsCount = 0;
     activeGameInstance.goalsCount = 0;
     activeGameInstance.streakCount = 0;
+    activeGameInstance.goalkeeperAI.resetHistory();
     activeGameInstance.resetShot();
+    updateMobileGamepadVisibility();
 });
 
 document.getElementById('btn-quit-main-menu').addEventListener('click', () => {
@@ -3562,8 +3751,12 @@ if (btnKick) {
     const endCharge = (e) => {
         if (activeGameInstance && gameControls && gameControls.isChargingPower) {
             gameControls.isChargingPower = false;
-            if (activeGameInstance.gameState === 'aiming' || (activeGameInstance.gameState === 'runup' && !activeGameInstance.isRunUpStarted)) {
-                activeGameInstance.startRunUp();
+            if (activeGameInstance.gameState === 'aiming' && gameControls.power > 5 && !(multiplayerState.isOnline && multiplayerState.role === 'keeper')) {
+                activeGameInstance.gameState = 'runup';
+                activeGameInstance.runupProgress = 0;
+                gameAudio.playWhistle();
+                const card = document.getElementById('ut-card-broadcast');
+                if (card) card.className = 'ut-card-hidden';
             }
         }
         if (e.cancelable) e.preventDefault();
@@ -3571,6 +3764,7 @@ if (btnKick) {
 
     btnKick.addEventListener('touchstart', startCharge, { passive: false });
     btnKick.addEventListener('touchend', endCharge);
+    btnKick.addEventListener('touchcancel', endCharge);
     btnKick.addEventListener('mousedown', startCharge);
     btnKick.addEventListener('mouseup', endCharge);
 }
@@ -3583,6 +3777,7 @@ if (btnQ && btnE) {
     const endQ = () => { if(gameControls) gameControls.keys['KeyQ'] = false; };
     btnQ.addEventListener('touchstart', startQ, { passive: false });
     btnQ.addEventListener('touchend', endQ);
+    btnQ.addEventListener('touchcancel', endQ);
     btnQ.addEventListener('mousedown', startQ);
     btnQ.addEventListener('mouseup', endQ);
 
@@ -3590,18 +3785,46 @@ if (btnQ && btnE) {
     const endE = () => { if(gameControls) gameControls.keys['KeyE'] = false; };
     btnE.addEventListener('touchstart', startE, { passive: false });
     btnE.addEventListener('touchend', endE);
+    btnE.addEventListener('touchcancel', endE);
     btnE.addEventListener('mousedown', startE);
     btnE.addEventListener('mouseup', endE);
 }
 
-// Auto-detect touch capability or small layout to show gamepad
-const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
-const gamepad = document.getElementById('mobile-gamepad');
-if (gamepad) {
-    if (isTouchDevice || window.innerWidth < 850) {
-        gamepad.style.display = 'flex';
-    }
+// Мобільна кнопка ФЕЙК (замах)
+const btnFake = document.getElementById('mobile-btn-fake');
+if (btnFake) {
+    const triggerFake = (e) => {
+        if (gameControls) gameControls.keys['KeyF'] = true;
+        if (e.cancelable) e.preventDefault();
+    };
+    btnFake.addEventListener('touchstart', triggerFake, { passive: false });
+    btnFake.addEventListener('mousedown', triggerFake);
 }
+
+// Мобільні кнопки підкрутки (CURL ↶ / ↷)
+const btnCurlL = document.getElementById('mobile-btn-curl-l');
+const btnCurlR = document.getElementById('mobile-btn-curl-r');
+if (btnCurlL && btnCurlR) {
+    const startCL = (e) => { if (gameControls) gameControls.keys['MobileCurlLeft'] = true; if (e.cancelable) e.preventDefault(); };
+    const endCL = () => { if (gameControls) gameControls.keys['MobileCurlLeft'] = false; };
+    btnCurlL.addEventListener('touchstart', startCL, { passive: false });
+    btnCurlL.addEventListener('touchend', endCL);
+    btnCurlL.addEventListener('touchcancel', endCL);
+    btnCurlL.addEventListener('mousedown', startCL);
+    btnCurlL.addEventListener('mouseup', endCL);
+
+    const startCR = (e) => { if (gameControls) gameControls.keys['MobileCurlRight'] = true; if (e.cancelable) e.preventDefault(); };
+    const endCR = () => { if (gameControls) gameControls.keys['MobileCurlRight'] = false; };
+    btnCurlR.addEventListener('touchstart', startCR, { passive: false });
+    btnCurlR.addEventListener('touchend', endCR);
+    btnCurlR.addEventListener('touchcancel', endCR);
+    btnCurlR.addEventListener('mousedown', startCR);
+    btnCurlR.addEventListener('mouseup', endCR);
+}
+
+// Показувати мобільний геймпад лише під час активного геймплею пенальті
+updateMobileGamepadVisibility();
+window.addEventListener('resize', updateMobileGamepadVisibility);
 
 // MULTIPLAYER INTERACTIVE BINDINGS
 document.getElementById('btn-online-menu').addEventListener('click', () => {

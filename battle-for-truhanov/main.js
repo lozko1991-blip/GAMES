@@ -349,7 +349,8 @@ window.showScreen = showScreen;
         
         function closeShop() {
             showScreen('screen-main-menu');
-            document.getElementById('shop-coins-display').innerText = state.coins;
+            const coinsLabel = document.getElementById('shop-coins-display');
+            if (coinsLabel) coinsLabel.innerText = state.coins;
             updateHUDStreakDisplay();
         }
         
@@ -453,7 +454,8 @@ window.showScreen = showScreen;
             state.coins -= price;
             localStorage.setItem('truhanov_coins', state.coins.toString());
             document.getElementById('shop-modal-coins').innerText = state.coins;
-            document.getElementById('shop-coins-display').innerText = state.coins;
+            const shopCoinsEl = document.getElementById('shop-coins-display');
+            if (shopCoinsEl) shopCoinsEl.innerText = state.coins;
             
             if (shopCurrentTab === 'weapons') {
                 state.ownedWeapons.push(id);
@@ -482,7 +484,8 @@ window.showScreen = showScreen;
             localStorage.setItem('truhanov_upgrades', JSON.stringify(state.upgrades));
             
             document.getElementById('shop-modal-coins').innerText = state.coins;
-            document.getElementById('shop-coins-display').innerText = state.coins;
+            const shopCoinsEl = document.getElementById('shop-coins-display');
+            if (shopCoinsEl) shopCoinsEl.innerText = state.coins;
             
             // Instantly apply HP upgrade to state player if game runs
             if (id === 'hp' && state.player) {

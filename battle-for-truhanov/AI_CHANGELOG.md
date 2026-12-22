@@ -79,6 +79,9 @@ This log is strictly maintained by AI assistants. It serves as a reliable projec
 - **Mobile**: on screens ≤1024px the panels collapse into compact horizontal strip(s) docked above the touch controls (`bottom: calc(30% + 30px)`), left/right edges, so phone play stays usable.
 - **Verified**: all test suites green — `smoke_full.js` (2000-frame sim, 0.09 ms/frame), `mk_features.js`, `mk_features2.js`, `smoke_mp.js`, `validate.js`.
 
+## [2026-12-22] Shop Null-Safety Bugfix
+- **Critical null-check (`main.js`)**: guarded `document.getElementById('shop-coins-display')` in `closeShop()`, `buyShopItem()`, and `buyShopUpgrade()` to prevent `TypeError` when the element is absent from `index.html`.
+
 ## [2026-08-03] MK Combat Feel Phase 2 (Dash & Super Armor, Krushing Blow, Fatal Blow)
 - **Dash Recovery (A5)**: dash already existed (double-tap A/D in `config.js`); it now leaves the fighter in 3 recovery frames after the dash ends, so dash-spamming is no longer free and dashes feel like committed movement.
 - **Super Armor (A6)**: while a fighter is performing the super move (`attackState === 5`, incl. the new Fatal Blow boost), incoming melee hits no longer interrupt it — damage and flash still apply, but no hitstun/launch/knockdown (armor text "ARMOR!", small hitstop). Throws, lasso pull/strike and projectiles pierce the armor (MK rules — grabs beat armor).

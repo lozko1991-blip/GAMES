@@ -232,6 +232,20 @@ h2 {
     transition: width 0.05s linear;
 }
 
+.power-sweetspot {
+    position: absolute;
+    left: 72%;
+    width: 16%;
+    top: 0;
+    bottom: 0;
+    background: rgba(255, 215, 0, 0.22);
+    border-left: 2px solid rgba(255, 215, 0, 0.9);
+    border-right: 2px solid rgba(255, 215, 0, 0.9);
+    box-shadow: inset 0 0 8px rgba(255, 215, 0, 0.45);
+    pointer-events: none;
+    z-index: 2;
+}
+
 .power-label {
     font-size: 0.8rem;
     font-weight: bold;
@@ -887,10 +901,10 @@ input:checked + .slider:before {
     #pc-btn-down       { left: 94px;  bottom: 16px; }
     #pc-btn-kick       { right: 16px; bottom: 16px; }
 
-    /* Кнопки «вихід» — у правий верхній кут, щоб не заважали геймпаду */
+    /* Кнопки «вихід» — під кнопкою повного екрану (#btn-fullscreen), щоб не перекривались */
     #btn-matrix-back, #btn-basketball-back, #btn-shoot-back, #btn-pc-back {
         position: fixed !important;
-        top: 12px;
+        top: 52px;
         right: 12px;
         z-index: 900;
         padding: 8px 14px !important;

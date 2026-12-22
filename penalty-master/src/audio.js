@@ -443,3 +443,4 @@ class AudioManager {
 
 // Глобальний менеджер аудіо
 const gameAudio = new AudioManager();
+if (typeof window !== 'undefined') window.gameAudio = gameAudio;

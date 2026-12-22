@@ -879,10 +879,69 @@ class GoalkeeperAI {
         this.diveVelocityX = 0; 
         this.diveVelocityY = 0; 
         this.divePhase = 0;     
+        // Адаптивна пам'ять на удари гравця та реакція на фейк-замах
+        this.shotHistory = [];
+        this.anticipationBiasX = 0;
+        this.fakeBiteTimer = 0;
+        this.fakeBiteDir = 0;
+    }
+
+    resetHistory() {
+        this.shotHistory = [];
+        this.anticipationBiasX = 0;
+    }
+
+    _updateAnticipationBias() {
+        let left = 0, center = 0, right = 0;
+        for (const z of this.shotHistory) {
+            if (z === 'left') left++;
+            else if (z === 'right') right++;
+            else center++;
+        }
+        if (left >= 2 && left > right && left >= center) {
+            this.anticipationBiasX = -Math.min(0.95, 0.35 + (left - 2) * 0.28);
+        } else if (right >= 2 && right > left && right >= center) {
+            this.anticipationBiasX = Math.min(0.95, 0.35 + (right - 2) * 0.28);
+        } else {
+            this.anticipationBiasX = 0;
+        }
+    }
+
+    recordShotZone(x) {
+        const zone = x < -1.1 ? 'left' : (x > 1.1 ? 'right' : 'center');
+        this.shotHistory.push(zone);
+        if (this.shotHistory.length > 5) this.shotHistory.shift();
+        this._updateAnticipationBias();
+        return zone;
+    }
+
+    triggerFakeBite(aimX) {
+        this.fakeBiteDir = Math.abs(aimX) < 0.4 ? (Math.random() > 0.5 ? 1 : -1) : (aimX < 0 ? -1 : 1);
+        this.fakeBiteTimer = 1.15;
+        this.keeper.setPose(this.fakeBiteDir < 0 ? 'dive_low_left' : 'dive_low_right');
+    }
+
+    updateAiming(deltaTime) {
+        if (this.fakeBiteTimer > 0) {
+            this.fakeBiteTimer = Math.max(0, this.fakeBiteTimer - deltaTime);
+            const targetX = this.fakeBiteDir * 1.15;
+            this.keeper.position.coordinateX += (targetX - this.keeper.position.coordinateX) * Math.min(1, deltaTime * 8.0);
+            if (this.fakeBiteTimer === 0) {
+                this.fakeBiteDir = 0;
+                this.keeper.setPose('goalkeeper_bounce');
+            }
+            return;
+        }
+        // Плавне адаптивне зміщення у «улюблений» кут гравця
+        const biasTarget = this.anticipationBiasX || 0;
+        this.keeper.position.coordinateX += (biasTarget - this.keeper.position.coordinateX) * Math.min(1, deltaTime * 2.5);
     }
 
     reset() {
-        this.keeper.position.set(0, 0, 0);
+        this._updateAnticipationBias();
+        this.fakeBiteTimer = 0;
+        this.fakeBiteDir = 0;
+        this.keeper.position.set(this.anticipationBiasX * 0.5, 0, 0);
         this.reactionTimer = 0;
         this.isReacting = false;
         this.hasJumped = false;
@@ -955,12 +1014,23 @@ class GoalkeeperAI {
         return { x: simBallPos.coordinateX, y: simBallPos.coordinateY };
     }
 
-    onBallKicked(ball) {
+    onBallKicked(ball, isPanenka = false) {
         this.isReacting = true;
-        this.reactionTimer = this.difficulty ? this.difficulty.reactionDelay : 0.32;
+        const baseDelay = this.difficulty ? this.difficulty.reactionDelay : 0.32;
+        this.reactionTimer = baseDelay;
         this.hasJumped = false;
         this.divePhase = 0;
         this.correctionTimer = 0;
+
+        // Удар Паненки часто «розводить» воротаря у кут
+        if (isPanenka && Math.random() < 0.65) {
+            this.predictedTargetX = (Math.random() > 0.5 ? -1.0 : 1.0) * (GOAL_WIDTH * 0.34);
+            this.predictedTargetY = 0.65;
+            this.diveOriginX = this.keeper.position.coordinateX;
+            this.diveOriginY = this.keeper.position.coordinateY;
+            this.recordShotZone(0);
+            return;
+        }
 
         const isMistaking = this.difficulty && Math.random() < this.difficulty.mistakeChance;
         if (isMistaking) {
@@ -970,7 +1040,20 @@ class GoalkeeperAI {
         }
 
         const predicted = this.simulateBallToGoal(ball);
-        const errorRange = this.difficulty ? this.difficulty.predictionError : 0.5;
+        const zone = this.recordShotZone(predicted.x);
+        const zoneRepeats = this.shotHistory.filter(z => z === zone).length;
+
+        let errorRange = this.difficulty ? this.difficulty.predictionError : 0.5;
+        if (this.fakeBiteTimer > 0) {
+            // Воротар «купився» на фейк-замах — сповільнена реакція і більша помилка
+            this.reactionTimer += 0.22;
+            errorRange += 0.65;
+        } else if (zoneRepeats >= 3) {
+            // Гравець часто б'є в один кут — адаптивний воротар читає удар точніше
+            this.reactionTimer *= 0.8;
+            errorRange *= 0.65;
+        }
+
         const errX = (Math.random() - 0.5) * 2.0 * errorRange;
         const errY = (Math.random() - 0.5) * 1.5 * errorRange;
 
